@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NotaCal — Auto-tests del parser</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, system-ui, sans-serif; max-width: 820px; margin: 0 auto; padding: 20px; }
+    h1 { font-size: 22px; }
+    .resumen { font-size: 18px; font-weight: 700; padding: 12px 16px; border-radius: 10px; margin: 14px 0; }
+    .resumen.ok { background: #e6f8ee; color: #0f7a44; }
+    .resumen.bad { background: #ffe1e6; color: #b00020; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #ccc4; vertical-align: top; }
+    .pass { color: #0f7a44; font-weight: 700; }
+    .fail { color: #b00020; font-weight: 700; }
+    code { background: #8884; padding: 1px 5px; border-radius: 4px; }
+    .det { color: #777; font-size: 13px; }
+    .nota { color: #777; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>📅 NotaCal — Auto-tests del parser</h1>
+  <p class="nota">Corre <code>~24</code> frases en español contra el parser. En el navegador, chrono-node
+  está disponible como refuerzo. Referencia: viernes 26-jun-2026 10:00 (Panamá).</p>
+  <div id="resumen" class="resumen">Ejecutando…</div>
+  <table>
+    <thead><tr><th>#</th><th>Resultado</th><th>Frase</th><th>Obtenido</th></tr></thead>
+    <tbody id="filas"></tbody>
+  </table>
+
+  <!-- chrono como refuerzo + módulos -->
+  <script src="vendor/chrono.min.js"></script>
+  <script src="parser.js"></script>
+  <script src="test.js"></script>
+  <script>
+    (function () {
+      var T = window.NotaCalTests;
+      var results = T.run();
+      var pass = 0;
+      var filas = document.getElementById('filas');
+      results.forEach(function (r) {
+        if (r.ok) pass++;
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + r.i + '</td>' +
+          '<td class="' + (r.ok ? 'pass">PASS' : 'fail">FAIL') + '</td>' +
+          '<td>' + r.texto + '</td>' +
+          '<td class="det">' + (r.detail || '') + '</td>';
+        filas.appendChild(tr);
+      });
+      var res = document.getElementById('resumen');
+      var all = results.length;
+      res.textContent = 'Resultado: ' + pass + '/' + all + ' PASS' + (pass === all ? ' 🎉' : ' — revisa los FAIL');
+      res.className = 'resumen ' + (pass === all ? 'ok' : 'bad');
+    })();
+  </script>
+</body>
+</html>

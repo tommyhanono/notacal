@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1e1b4b" media="(prefers-color-scheme: dark)" />
+  <meta name="description" content="NotaCal — Convierte lo que dictas o escribes en un evento de Google Calendar, sin instalar nada." />
+  <title>NotaCal — voz/texto a calendario</title>
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NotaCal" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">📅</span>
+      <h1>NotaCal</h1>
+    </div>
+    <nav class="tabs" aria-label="Secciones">
+      <button class="tab is-active" data-view="capturar" aria-current="page">Capturar</button>
+      <button class="tab" data-view="recientes">Recientes</button>
+      <button class="tab" data-view="ajustes">Ajustes</button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- ===== Vista: Capturar ===== -->
+    <section class="view is-active" id="view-capturar" aria-labelledby="t-capturar">
+      <h2 id="t-capturar" class="sr-only">Capturar evento</h2>
+
+      <label class="field-label" for="entrada">¿Qué quieres agendar?</label>
+      <textarea id="entrada" class="entrada" rows="4"
+        placeholder="¿Qué quieres agendar? Escribe o dicta…"
+        autocomplete="off" autocapitalize="sentences" spellcheck="true"></textarea>
+
+      <div class="acciones-top">
+        <button id="btn-procesar" class="btn btn-primary btn-grande">Procesar</button>
+        <button id="btn-limpiar" class="btn btn-ghost" title="Limpiar">Limpiar</button>
+      </div>
+
+      <p id="estado" class="estado" role="status" aria-live="polite"></p>
+
+      <!-- Aquí se inyectan las tarjetas de preview editables -->
+      <div id="resultados" class="resultados"></div>
+
+      <p class="ayuda">
+        💡 Dicta con el micrófono del teclado. Ej.: «mañana 3pm reunión con Ana»,
+        «todos los lunes gym 7am», «reunión el lunes 10am y dentista el jueves 3pm».
+      </p>
+    </section>
+
+    <!-- ===== Vista: Recientes ===== -->
+    <section class="view" id="view-recientes" aria-labelledby="t-recientes" hidden>
+      <h2 id="t-recientes">Capturas recientes</h2>
+      <p class="muted">Las últimas 20 capturas de este dispositivo. Toca una para reabrir y re-agendar.</p>
+      <div id="lista-recientes" class="lista-recientes"></div>
+      <button id="btn-borrar-hist" class="btn btn-danger-ghost">Borrar historial</button>
+    </section>
+
+    <!-- ===== Vista: Ajustes ===== -->
+    <section class="view" id="view-ajustes" aria-labelledby="t-ajustes" hidden>
+      <h2 id="t-ajustes">Ajustes</h2>
+
+      <fieldset class="bloque">
+        <legend>Apariencia</legend>
+        <label class="field-label" for="sel-tema">Tema</label>
+        <select id="sel-tema" class="control">
+          <option value="auto">Automático (según el sistema)</option>
+          <option value="claro">Claro</option>
+          <option value="oscuro">Oscuro</option>
+          <option value="contraste">Alto contraste</option>
+        </select>
+      </fieldset>
+
+      <fieldset class="bloque">
+        <legend>Upgrade de IA (opcional)</legend>
+        <p class="muted">
+          Opcional. Si pegas el endpoint de tu proxy (Google Apps Script) y su secreto,
+          NotaCal pedirá a la IA un título más limpio y un resumen en bullets.
+          Se guarda <strong>solo en este dispositivo</strong>. Si lo dejas vacío, todo
+          funciona igual con el parser local.
+        </p>
+        <label class="field-label" for="cfg-endpoint">Endpoint (URL del Web App)</label>
+        <input id="cfg-endpoint" class="control" type="url" inputmode="url"
+          placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" />
+        <label class="field-label" for="cfg-secret">APP_SECRET</label>
+        <input id="cfg-secret" class="control" type="text"
+          placeholder="(tu secreto compartido)" autocomplete="off" />
+        <div class="acciones-top">
+          <button id="btn-guardar-cfg" class="btn btn-primary">Guardar</button>
+          <button id="btn-probar-ia" class="btn btn-ghost">Probar IA</button>
+        </div>
+        <p id="estado-cfg" class="estado" role="status" aria-live="polite"></p>
+      </fieldset>
+
+      <p class="muted versioninfo">NotaCal <span id="ver"></span> · Zona horaria fija: America/Panama (UTC-5)</p>
+    </section>
+  </main>
+
+  <!-- Plantilla de tarjeta de evento (clonada por app.js) -->
+  <template id="tpl-evento">
+    <article class="card evento" aria-label="Evento">
+      <div class="card-head">
+        <span class="badge badge-ok">Listo para agendar</span>
+        <span class="badge badge-warn" hidden></span>
+      </div>
+
+      <label class="field-label">Título
+        <input class="control f-titulo" type="text" />
+      </label>
+
+      <label class="row-check">
+        <input type="checkbox" class="f-allday" />
+        <span>Todo el día</span>
+      </label>
+
+      <div class="grid2">
+        <label class="field-label">Fecha
+          <input class="control f-fecha" type="date" />
+        </label>
+        <label class="field-label f-hora-wrap">Hora inicio
+          <input class="control f-hora-ini" type="time" />
+        </label>
+      </div>
+
+      <div class="grid2">
+        <label class="field-label f-finfecha-wrap">Fecha fin
+          <input class="control f-fecha-fin" type="date" />
+        </label>
+        <label class="field-label f-hora-fin-wrap">Hora fin
+          <input class="control f-hora-fin" type="time" />
+        </label>
+      </div>
+
+      <label class="field-label">Ubicación
+        <input class="control f-ubic" type="text" placeholder="(opcional)" />
+      </label>
+
+      <label class="field-label">Repetición
+        <select class="control f-repeticion">
+          <option value="">No se repite</option>
+          <option value="FREQ=DAILY">Diario</option>
+          <option value="FREQ=WEEKLY">Semanal</option>
+          <option value="FREQ=WEEKLY;BYDAY=MO">Semanal — lunes</option>
+          <option value="FREQ=WEEKLY;BYDAY=TU">Semanal — martes</option>
+          <option value="FREQ=WEEKLY;BYDAY=WE">Semanal — miércoles</option>
+          <option value="FREQ=WEEKLY;BYDAY=TH">Semanal — jueves</option>
+          <option value="FREQ=WEEKLY;BYDAY=FR">Semanal — viernes</option>
+          <option value="FREQ=WEEKLY;BYDAY=SA">Semanal — sábado</option>
+          <option value="FREQ=WEEKLY;BYDAY=SU">Semanal — domingo</option>
+          <option value="FREQ=MONTHLY">Mensual</option>
+          <option value="FREQ=YEARLY">Anual</option>
+        </select>
+      </label>
+
+      <label class="field-label">Notas
+        <textarea class="control f-notas" rows="4"></textarea>
+      </label>
+
+      <div class="card-actions">
+        <a class="btn btn-primary btn-google" target="_blank" rel="noopener">Agregar a Google Calendar</a>
+        <button class="btn btn-ghost btn-ics">Descargar .ics</button>
+      </div>
+      <p class="card-hint muted">Al tocar «Agregar», Google abre un preview editable; confirma con un toque y queda en tu cuenta.</p>
+    </article>
+  </template>
+
+  <!-- Orden de carga: vendor (chrono) primero, luego módulos, luego app -->
+  <script src="vendor/chrono.min.js"></script>
+  <script src="parser.js"></script>
+  <script src="calendar.js"></script>
+  <script src="storage.js"></script>
+  <script src="ai.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
